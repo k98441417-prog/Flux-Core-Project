@@ -188,7 +188,10 @@ fun FluxLauncher(savedNickname: String = "", saveNickname: (String) -> Unit = {}
                 showPassword = showPassword,
                 onPasswordChange = { password = it },
                 onTogglePasswordVisibility = { showPassword = !showPassword },
-                onDismiss = { showLogin = false }
+                onDismiss = {
+                    password = ""
+                    showLogin = false
+                }
             )
         }
     }
