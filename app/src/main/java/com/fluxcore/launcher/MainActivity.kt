@@ -16,6 +16,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -61,6 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,17 +74,21 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 private val Graphite = Color(0xFF090D14)
 private val Panel = Color(0xFF111A28)
 private val PanelRaised = Color(0xFF172437)
 private val Cyan = Color(0xFF34E8D3)
 private val NeonBlue = Color(0xFF508DFF)
+private val Violet = Color(0xFFBE59FF)
 private val TextPrimary = Color(0xFFEAF2FA)
 private val TextMuted = Color(0xFF8494A8)
 private val Border = Color(0xFF25364B)
@@ -97,7 +104,7 @@ private enum class LauncherPage(val title: String) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         val preferences = getSharedPreferences("flux_core_launcher", Context.MODE_PRIVATE)
         setContent {
             FluxLauncher(
@@ -121,6 +128,7 @@ fun FluxLauncher(savedNickname: String = "", saveNickname: (String) -> Unit = {}
     var registrationError by remember { mutableStateOf<String?>(null) }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
+    var isSplashVisible by remember { mutableStateOf(true) }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -134,50 +142,64 @@ fun FluxLauncher(savedNickname: String = "", saveNickname: (String) -> Unit = {}
             outline = Border
         )
     ) {
+        LaunchedEffect(Unit) {
+            delay(1900)
+            isSplashVisible = false
+        }
         Crossfade(
-            targetState = showRegistration,
-            animationSpec = tween(420, easing = FastOutSlowInEasing),
-            label = "registration-transition"
-        ) { registering ->
-            if (registering) {
-                RegistrationScreen(
-                    nickname = nicknameDraft,
-                    isEditing = nickname.isNotBlank(),
-                    error = registrationError,
-                    onNicknameChange = {
-                        nicknameDraft = it
-                        registrationError = null
-                    },
-                    onContinue = {
-                        val cleanedNickname = nicknameDraft.trim()
-                        if (cleanedNickname.isBlank()) {
-                            registrationError = "Введите Nick_Name, чтобы создать персонажа."
-                        } else {
-                            nickname = cleanedNickname
-                            nicknameDraft = cleanedNickname
-                            saveNickname(cleanedNickname)
-                            showRegistration = false
-                        }
-                    }
-                )
+            targetState = isSplashVisible,
+            animationSpec = tween(500, easing = FastOutSlowInEasing),
+            label = "splash-transition"
+        ) { showingSplash ->
+            if (showingSplash) {
+                FluxSplashScreen()
             } else {
-                LauncherShell(
-                    nickname = nickname,
-                    page = page,
-                    selectedServer = selectedServer,
-                    onPageSelected = { page = it },
-                    onEditNickname = {
-                        nicknameDraft = nickname
-                        registrationError = null
-                        showRegistration = true
-                    },
-                    onServerSelected = { selectedServer = it },
-                    onLogin = {
-                        password = ""
-                        showPassword = false
-                        showLogin = true
+                Crossfade(
+                    targetState = showRegistration,
+                    animationSpec = tween(420, easing = FastOutSlowInEasing),
+                    label = "registration-transition"
+                ) { registering ->
+                    if (registering) {
+                        RegistrationScreen(
+                            nickname = nicknameDraft,
+                            isEditing = nickname.isNotBlank(),
+                            error = registrationError,
+                            onNicknameChange = {
+                                nicknameDraft = it
+                                registrationError = null
+                            },
+                            onContinue = {
+                                val cleanedNickname = nicknameDraft.trim()
+                                if (cleanedNickname.isBlank()) {
+                                    registrationError = "Введите Nick_Name, чтобы создать персонажа."
+                                } else {
+                                    nickname = cleanedNickname
+                                    nicknameDraft = cleanedNickname
+                                    saveNickname(cleanedNickname)
+                                    showRegistration = false
+                                }
+                            }
+                        )
+                    } else {
+                        LauncherShell(
+                            nickname = nickname,
+                            page = page,
+                            selectedServer = selectedServer,
+                            onPageSelected = { page = it },
+                            onEditNickname = {
+                                nicknameDraft = nickname
+                                registrationError = null
+                                showRegistration = true
+                            },
+                            onServerSelected = { selectedServer = it },
+                            onLogin = {
+                                password = ""
+                                showPassword = false
+                                showLogin = true
+                            }
+                        )
                     }
-                )
+                }
             }
         }
 
@@ -193,6 +215,91 @@ fun FluxLauncher(savedNickname: String = "", saveNickname: (String) -> Unit = {}
                     showLogin = false
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun FluxSplashScreen() {
+    val glow by rememberInfiniteTransition(label = "splash-glow").animateFloat(
+        initialValue = 0.25f,
+        targetValue = 0.78f,
+        animationSpec = infiniteRepeatable(tween(1300), RepeatMode.Reverse),
+        label = "splash-glow-alpha"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(Color(0xFF080711), Color(0xFF130C25), Color(0xFF090D14))
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 30.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(260.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(Violet.copy(alpha = 0.2f), Color.Transparent)
+                        )
+                    )
+                    .border(1.dp, Violet.copy(alpha = glow), CircleShape)
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.flux_core_logo),
+                    contentDescription = "Логотип FLUX-CORE",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit
+                )
+            }
+            Column(
+                modifier = Modifier.width(300.dp),
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    "ROLEPLAY  /  MOBILE",
+                    color = Cyan,
+                    fontSize = 10.sp,
+                    letterSpacing = 3.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "FLUX-CORE",
+                    color = TextPrimary,
+                    fontSize = 34.sp,
+                    letterSpacing = 1.8.sp,
+                    fontWeight = FontWeight.Black
+                )
+                Text(
+                    "ТВОЯ ИСТОРИЯ НАЧИНАЕТСЯ ЗДЕСЬ",
+                    color = Violet,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(24.dp))
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .width(190.dp)
+                        .height(3.dp),
+                    color = Violet,
+                    trackColor = Color.White.copy(alpha = 0.12f)
+                )
+                Spacer(Modifier.height(9.dp))
+                Text("Подготовка лаунчера", color = TextMuted, fontSize = 10.sp)
+            }
         }
     }
 }
