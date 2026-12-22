@@ -1,13 +1,9 @@
-# FLUX-CORE Launcher Alpha 0.1
+# FLUX-CORE ROLEPLAY Launcher
 
-Native Android launcher starter built with Kotlin and Jetpack Compose.
+Android launcher for FLUX-CORE ROLEPLAY, built with Kotlin and Jetpack Compose. The UI is locked to landscape, uses the FLUX-CORE artwork for its launcher icon and animated loading screen, and stores the character nickname locally on the device.
 
 ## Build APK using GitHub Actions
-1. Upload the contents of this folder to the root of your GitHub repository.
-2. Open the **Actions** tab.
-3. Select **Build Android APK** and press **Run workflow** (or wait for the push build).
-4. Open the completed workflow run and download the artifact `FLUX-CORE-Launcher-debug-APK`.
-5. Extract the artifact ZIP; install `app-debug.apk` on an Android device.
+Push to `main`/`master`, open a pull request targeting those branches, or run **Build Android APK** manually from the Actions tab. The workflow builds the debug variant and uploads `app-debug.apk` as the `FLUX-CORE-Launcher-debug-APK` artifact.
 
-## Important limitations
-This is an interface prototype, not a finished game launcher. Login is local demonstration UI only; server data is sample text; game launching, backend authentication, patch downloads, file integrity checks, and anti-cheat are not implemented. The APK has not been built or device-tested in this package.
+## Current service integration
+Character nicknames are stored locally. Server status, player counts, news, and authentication require backend services that are not configured; missing server data is shown as **Нет данных**, and game login remains disabled until an authentication server is connected.
