@@ -1,13 +1,23 @@
-# FLUX-CORE Launcher Alpha 0.1
+# FLUX-CORE Roleplay Launcher
 
-Native Android launcher starter built with Kotlin and Jetpack Compose.
+Native Android launcher built with Kotlin and Jetpack Compose.
 
-## Build APK using GitHub Actions
-1. Upload the contents of this folder to the root of your GitHub repository.
-2. Open the **Actions** tab.
-3. Select **Build Android APK** and press **Run workflow** (or wait for the push build).
-4. Open the completed workflow run and download the artifact `FLUX-CORE-Launcher-debug-APK`.
-5. Extract the artifact ZIP; install `app-debug.apk` on an Android device.
+## Features
+- Landscape-only launcher interface
+- Animated FLUX-CORE splash screen
+- Local player nickname with DataStore Preferences
+- Character registration and editable profile
+- Honest unavailable-server authorization state
+- Server selection, project news, and launcher settings
+- Adaptive FLUX-CORE launcher icon
 
-## Important limitations
-This is an interface prototype, not a finished game launcher. Login is local demonstration UI only; server data is sample text; game launching, backend authentication, patch downloads, file integrity checks, and anti-cheat are not implemented. The APK has not been built or device-tested in this package.
+## Build
+The project uses Gradle 8.9, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, JDK 17, and Android SDK 35.
+
+Run:
+
+```bash
+gradle assembleDebug
+```
+
+GitHub Actions builds the APK and publishes `app/build/outputs/apk/debug/app-debug.apk` as `FLUX-CORE-Launcher-APK`.
