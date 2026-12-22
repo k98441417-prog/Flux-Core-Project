@@ -14,10 +14,12 @@ Native Android launcher built with Kotlin and Jetpack Compose.
 ## Build
 The project uses Gradle 8.9, Android Gradle Plugin 8.7.3, Kotlin 2.0.21, JDK 17, and Android SDK 35.
 
-Run:
+Build locally:
 
 ```bash
-gradle assembleDebug
+./gradlew assembleDebug
 ```
 
-GitHub Actions builds the APK and publishes `app/build/outputs/apk/debug/app-debug.apk` as `FLUX-CORE-Launcher-APK`.
+Download the ready-to-install APK from [GitHub Releases](https://github.com/k98441417-prog/Flux-Core-Project/releases/latest/download/app-debug.apk). On Android, open the downloaded file and allow installation from this source if prompted.
+
+GitHub Actions builds the APK at `app/build/outputs/apk/debug/app-debug.apk` and stores it as the `FLUX-CORE-Launcher-APK` build artifact.
