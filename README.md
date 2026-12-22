@@ -5,7 +5,7 @@ Native Android launcher starter built with Kotlin and Jetpack Compose.
 ## Build APK using GitHub Actions
 1. Upload the contents of this folder to the root of your GitHub repository.
 2. Open the **Actions** tab.
-3. Select **Build Android APK** and press **Run workflow** (or wait for the push build).
+3. Select **Build Android APK** and press **Run workflow** (or wait for the push or pull request build).
 4. Open the completed workflow run and download the artifact `FLUX-CORE-Launcher-debug-APK`.
 5. Extract the artifact ZIP; install `app-debug.apk` on an Android device.
 
