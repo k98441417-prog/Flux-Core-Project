@@ -1,7 +1,11 @@
 package com.fluxcore.launcher
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -171,9 +175,12 @@ fun FluxCoreLauncher() {
                         nickname = preferences.nickname,
                         graphics = preferences.graphics,
                         autoUpdate = preferences.autoUpdate,
+                        serverAddress = preferences.serverAddress,
                         onSaveNickname = { scope.launch { profileRepository.saveNickname(it) } },
                         onSaveGraphics = { scope.launch { profileRepository.saveGraphics(it) } },
                         onSaveAutoUpdate = { scope.launch { profileRepository.saveAutoUpdate(it) } },
+                        onSaveServerAddress = { scope.launch { profileRepository.saveServerAddress(it) } },
+                        onLaunchGame = { launchGame(context, preferences.serverAddress) },
                     )
                 }
             }
@@ -249,13 +256,15 @@ private fun MainShell(
     nickname: String,
     graphics: String,
     autoUpdate: Boolean,
+    serverAddress: String,
     onSaveNickname: (String) -> Unit,
     onSaveGraphics: (String) -> Unit,
     onSaveAutoUpdate: (Boolean) -> Unit,
+    onSaveServerAddress: (String) -> Unit,
+    onLaunchGame: () -> Unit,
 ) {
     var screen by remember { mutableStateOf(Screen.HOME) }
     var selectedServer by remember { mutableIntStateOf(0) }
-    var showAuth by remember { mutableStateOf(false) }
     val servers = remember {
         listOf(
             ServerCard("FLUX | Центральный", "Основной сервер", "Нет данных"),
@@ -302,7 +311,7 @@ private fun MainShell(
                                 Screen.HOME -> HomeCenter(
                                     server = servers[selectedServer],
                                     onServers = { screen = Screen.SERVERS },
-                                    onAuth = { showAuth = true },
+                                    onLaunchGame = onLaunchGame,
                                 )
                                 Screen.SERVERS -> ServersCenter(
                                     servers = servers,
@@ -316,8 +325,10 @@ private fun MainShell(
                                 Screen.SETTINGS -> SettingsCenter(
                                     graphics = graphics,
                                     autoUpdate = autoUpdate,
+                                    serverAddress = serverAddress,
                                     onGraphics = onSaveGraphics,
                                     onAutoUpdate = onSaveAutoUpdate,
+                                    onServerAddress = onSaveServerAddress,
                                 )
                                 Screen.REGISTER -> Unit
                             }
@@ -326,7 +337,7 @@ private fun MainShell(
                     RightRail(
                         modifier = Modifier.weight(.72f).fillMaxHeight(),
                         nickname = nickname,
-                        onAuth = { showAuth = true },
+                        onLaunchGame = onLaunchGame,
                         onNews = { screen = Screen.NEWS },
                         onEdit = { screen = Screen.REGISTER },
                     )
@@ -347,13 +358,6 @@ private fun MainShell(
                 )
             }
         }
-    }
-
-    if (showAuth) {
-        AuthDialog(
-            nickname = nickname,
-            onDismiss = { showAuth = false },
-        )
     }
 }
 
@@ -451,7 +455,7 @@ private fun NavButton(label: String, icon: ImageVector, active: Boolean, onClick
 }
 
 @Composable
-private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onAuth: () -> Unit) {
+private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onLaunchGame: () -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -517,14 +521,14 @@ private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onAuth: () -> 
         }
         item {
             Button(
-                onClick = onAuth,
+                onClick = onLaunchGame,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(15.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Graphite),
             ) {
                 Icon(Icons.Default.PlayArrow, null)
                 Spacer(Modifier.width(8.dp))
-                Text("ВОЙТИ В ИГРУ", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text("ЗАПУСТИТЬ CRMP", fontWeight = FontWeight.Black, letterSpacing = 1.sp)
             }
         }
     }
@@ -534,7 +538,7 @@ private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onAuth: () -> 
 private fun RightRail(
     modifier: Modifier,
     nickname: String,
-    onAuth: () -> Unit,
+    onLaunchGame: () -> Unit,
     onNews: () -> Unit,
     onEdit: () -> Unit,
 ) {
@@ -551,9 +555,9 @@ private fun RightRail(
             }
         }
         PressButton(
-            text = "ВОЙТИ В ИГРУ",
+            text = "ЗАПУСТИТЬ CRMP",
             modifier = Modifier.fillMaxWidth().height(62.dp),
-            onClick = onAuth,
+            onClick = onLaunchGame,
         )
         PanelSurface(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -668,10 +672,14 @@ private fun NewsCenter() {
 private fun SettingsCenter(
     graphics: String,
     autoUpdate: Boolean,
+    serverAddress: String,
     onGraphics: (String) -> Unit,
     onAutoUpdate: (Boolean) -> Unit,
+    onServerAddress: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    var address by remember(serverAddress) { mutableStateOf(serverAddress) }
+    var addressMessage by remember { mutableStateOf("Используйте формат IP:порт, например 127.0.0.1:7777") }
     var cacheMessage by remember { mutableStateOf("Кэш доступен для очистки") }
     var integrityMessage by remember { mutableStateOf("Игровые файлы не подключены") }
     var updateMessage by remember { mutableStateOf("Сервис обновлений не подключён") }
@@ -681,6 +689,34 @@ private fun SettingsCenter(
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item {
             Text("НАСТРОЙКИ", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
+        }
+        item {
+            PanelSurface(modifier = Modifier.fillMaxWidth()) {
+                Text("ИГРОВОЙ СЕРВЕР", color = Muted, fontSize = 8.sp)
+                Spacer(Modifier.height(7.dp))
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = {
+                        address = it
+                        addressMessage = "Изменения не сохранены"
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("IP:порт") },
+                    placeholder = { Text("127.0.0.1:7777") },
+                    colors = FluxTextFieldColors(),
+                )
+                Text(addressMessage, color = Muted, fontSize = 8.sp)
+                TextButton(
+                    onClick = {
+                        onServerAddress(address.trim())
+                        addressMessage = "Адрес сервера сохранён"
+                    },
+                    contentPadding = PaddingValues(0.dp),
+                ) {
+                    Text("СОХРАНИТЬ АДРЕС", color = Cyan, fontSize = 9.sp)
+                }
+            }
         }
         item {
             PanelSurface(modifier = Modifier.fillMaxWidth()) {
@@ -755,6 +791,34 @@ private fun SettingsCenter(
         item {
             Text("Версия лаунчера: 0.1.0-alpha", color = Muted, fontSize = 9.sp)
         }
+    }
+}
+
+private fun launchGame(context: android.content.Context, serverAddress: String) {
+    val address = serverAddress.trim()
+    val parts = address.split(':')
+    val port = parts.getOrNull(1)?.toIntOrNull()
+    val host = parts.firstOrNull().orEmpty()
+    if (
+        parts.size != 2 ||
+        !host.matches(Regex("(?i)[a-z0-9.-]+")) ||
+        host.startsWith('.') ||
+        host.endsWith('.') ||
+        port == null ||
+        port !in 1..65535
+    ) {
+        Toast.makeText(context, "Сначала укажите корректный IP:порт в настройках.", Toast.LENGTH_LONG).show()
+        return
+    }
+
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("samp://$address")))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(
+            context,
+            "Не найден CRMP-клиент, поддерживающий ссылки samp://.",
+            Toast.LENGTH_LONG,
+        ).show()
     }
 }
 
