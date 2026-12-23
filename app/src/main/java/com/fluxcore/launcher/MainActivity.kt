@@ -1,7 +1,12 @@
 package com.fluxcore.launcher
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -17,6 +22,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -87,8 +93,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -101,8 +112,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.fluxcore.launcher.data.AuthRepository
 import com.fluxcore.launcher.data.AuthResult
 import com.fluxcore.launcher.data.ProfileRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.sin
 
 private val Graphite = Color(0xFF071019)
 private val DeepBlue = Color(0xFF0D1B2A)
@@ -159,24 +173,63 @@ fun FluxCoreLauncher() {
         )
     ) {
         Surface(modifier = Modifier.fillMaxSize(), color = Graphite) {
-            Crossfade(
-                targetState = initialized,
-                label = "launcher_start",
-                animationSpec = tween(650),
-            ) { isInitialized ->
-                if (!isInitialized) {
-                    SplashScreen()
-                } else {
-                    MainShell(
-                        nickname = preferences.nickname,
-                        graphics = preferences.graphics,
-                        autoUpdate = preferences.autoUpdate,
-                        onSaveNickname = { scope.launch { profileRepository.saveNickname(it) } },
-                        onSaveGraphics = { scope.launch { profileRepository.saveGraphics(it) } },
-                        onSaveAutoUpdate = { scope.launch { profileRepository.saveAutoUpdate(it) } },
-                    )
+            Box(Modifier.fillMaxSize()) {
+                Snowfall(Modifier.fillMaxSize())
+                Crossfade(
+                    targetState = initialized,
+                    label = "launcher_start",
+                    animationSpec = tween(650),
+                ) { isInitialized ->
+                    if (!isInitialized) {
+                        SplashScreen()
+                    } else {
+                        MainShell(
+                            nickname = preferences.nickname,
+                            graphics = preferences.graphics,
+                            autoUpdate = preferences.autoUpdate,
+                            onSaveNickname = { scope.launch { profileRepository.saveNickname(it) } },
+                            onSaveGraphics = { scope.launch { profileRepository.saveGraphics(it) } },
+                            onSaveAutoUpdate = { scope.launch { profileRepository.saveAutoUpdate(it) } },
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun Snowfall(modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition(label = "snowfall")
+    val progress by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 12000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "snow_progress",
+    )
+    val flakes = remember {
+        List(52) {
+            floatArrayOf(
+                kotlin.random.Random.nextFloat(),
+                kotlin.random.Random.nextFloat(),
+                kotlin.random.Random.nextFloat() * 1.7f + .7f,
+                kotlin.random.Random.nextFloat() * .035f + .008f,
+            )
+        }
+    }
+
+    Canvas(modifier = modifier) {
+        flakes.forEachIndexed { index, flake ->
+            val yProgress = (flake[1] + progress * flake[2]) % 1f
+            val drift = sin((progress * 6.28f) + index) * 9f
+            drawCircle(
+                color = Color(0xFFD8F3FF).copy(alpha = .34f),
+                radius = flake[3] * 2.2f,
+                center = Offset(flake[0] * size.width + drift, yProgress * size.height),
+            )
         }
     }
 }
@@ -255,12 +308,12 @@ private fun MainShell(
 ) {
     var screen by remember { mutableStateOf(Screen.HOME) }
     var selectedServer by remember { mutableIntStateOf(0) }
-    var showAuth by remember { mutableStateOf(false) }
+    var showPlayStatus by remember { mutableStateOf(false) }
     val servers = remember {
         listOf(
-            ServerCard("FLUX | Центральный", "Основной сервер", "Нет данных"),
-            ServerCard("FLUX | Северный", "Дополнительный сервер", "Нет данных"),
-            ServerCard("FLUX | Тестовый", "Технический сервер", "Нет данных"),
+            ServerCard("SERVER 01 [WINTER]", "Зимний сезон • Основной сервер", "Нет данных"),
+            ServerCard("SERVER 02", "Дополнительный сервер", "Нет данных"),
+            ServerCard("SERVER 03 [TEST]", "Технический сервер", "Нет данных"),
         )
     }
 
@@ -302,7 +355,7 @@ private fun MainShell(
                                 Screen.HOME -> HomeCenter(
                                     server = servers[selectedServer],
                                     onServers = { screen = Screen.SERVERS },
-                                    onAuth = { showAuth = true },
+                                    onPlay = { showPlayStatus = true },
                                 )
                                 Screen.SERVERS -> ServersCenter(
                                     servers = servers,
@@ -326,7 +379,7 @@ private fun MainShell(
                     RightRail(
                         modifier = Modifier.weight(.72f).fillMaxHeight(),
                         nickname = nickname,
-                        onAuth = { showAuth = true },
+                        onPlay = { showPlayStatus = true },
                         onNews = { screen = Screen.NEWS },
                         onEdit = { screen = Screen.REGISTER },
                     )
@@ -349,11 +402,8 @@ private fun MainShell(
         }
     }
 
-    if (showAuth) {
-        AuthDialog(
-            nickname = nickname,
-            onDismiss = { showAuth = false },
-        )
+    if (showPlayStatus) {
+        PlayStatusDialog(onDismiss = { showPlayStatus = false })
     }
 }
 
@@ -364,6 +414,7 @@ private fun LeftRail(
     onScreen: (Screen) -> Unit,
     onRegister: () -> Unit,
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier.width(170.dp).fillMaxHeight(),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -414,7 +465,46 @@ private fun LeftRail(
             Spacer(Modifier.height(7.dp))
             NavButton("Настройки", Icons.Default.Settings, selected == Screen.SETTINGS) { onScreen(Screen.SETTINGS) }
         }
-        Text("LAUNCHER 0.1.0", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CommunityButton("VK", "ВКонтакте") {
+                    openCommunityLink(context, "https://vk.ru/flux.core.official")
+                }
+                CommunityButton("TG", "Telegram") {
+                    openCommunityLink(context, "https://t.me/fluxCoreOfficial")
+                }
+            }
+            Spacer(Modifier.height(9.dp))
+            Text("LAUNCHER 0.1.0", color = Muted, fontSize = 8.sp, letterSpacing = 1.sp)
+        }
+    }
+}
+
+@Composable
+private fun CommunityButton(label: String, description: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Panel)
+            .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .semantics {
+                contentDescription = description
+                role = Role.Button
+            },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label, color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+private fun openCommunityLink(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "Не найдено приложение для открытия ссылки", Toast.LENGTH_SHORT).show()
     }
 }
 
@@ -451,7 +541,7 @@ private fun NavButton(label: String, icon: ImageVector, active: Boolean, onClick
 }
 
 @Composable
-private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onAuth: () -> Unit) {
+private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onPlay: () -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -471,7 +561,7 @@ private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onAuth: () -> 
                     .border(1.dp, Cyan.copy(alpha = .18f), RoundedCornerShape(20.dp)),
             ) {
                 Column(Modifier.align(Alignment.BottomStart).padding(18.dp)) {
-                    Text("НОВАЯ ЭПОХА", color = Teal, fontSize = 9.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
+                    Text("WINTER SEASON • ROLEPLAY", color = Teal, fontSize = 9.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(7.dp))
                     Text("ТВОЯ ИСТОРИЯ\nНАЧИНАЕТСЯ ЗДЕСЬ", color = Color.White, fontSize = 21.sp, lineHeight = 25.sp, fontWeight = FontWeight.Black)
                     Spacer(Modifier.height(6.dp))
@@ -517,7 +607,7 @@ private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onAuth: () -> 
         }
         item {
             Button(
-                onClick = onAuth,
+                onClick = onPlay,
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(15.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = Cyan, contentColor = Graphite),
@@ -534,7 +624,7 @@ private fun HomeCenter(server: ServerCard, onServers: () -> Unit, onAuth: () -> 
 private fun RightRail(
     modifier: Modifier,
     nickname: String,
-    onAuth: () -> Unit,
+    onPlay: () -> Unit,
     onNews: () -> Unit,
     onEdit: () -> Unit,
 ) {
@@ -553,7 +643,7 @@ private fun RightRail(
         PressButton(
             text = "ВОЙТИ В ИГРУ",
             modifier = Modifier.fillMaxWidth().height(62.dp),
-            onClick = onAuth,
+            onClick = onPlay,
         )
         PanelSurface(modifier = Modifier.weight(1f).fillMaxWidth()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -565,7 +655,7 @@ private fun RightRail(
             Spacer(Modifier.height(6.dp))
             Text("FLUX-CORE стартовал", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(5.dp))
-            Text("Интерфейс и локальный профиль готовы к следующему этапу разработки.", color = Muted, fontSize = 9.sp)
+            Text("Зимний сезон FLUX-CORE Roleplay. Выбери сервер и подготовь профиль.", color = Muted, fontSize = 9.sp)
         }
     }
 }
@@ -675,7 +765,6 @@ private fun SettingsCenter(
     var cacheMessage by remember { mutableStateOf("Кэш доступен для очистки") }
     var integrityMessage by remember { mutableStateOf("Игровые файлы не подключены") }
     var updateMessage by remember { mutableStateOf("Сервис обновлений не подключён") }
-    var checking by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LazyColumn(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -684,7 +773,7 @@ private fun SettingsCenter(
         }
         item {
             PanelSurface(modifier = Modifier.fillMaxWidth()) {
-                Text("ГРАФИКА ИНТЕРФЕЙСА", color = Muted, fontSize = 8.sp)
+                Text("ПРОФИЛЬ ГРАФИКИ КЛИЕНТА", color = Muted, fontSize = 8.sp)
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     listOf("Low", "Balanced", "High").forEach { option ->
@@ -695,6 +784,11 @@ private fun SettingsCenter(
                         )
                     }
                 }
+                Text(
+                    "Профиль сохранится и будет применён после подключения игрового клиента.",
+                    color = Muted,
+                    fontSize = 8.sp,
+                )
             }
         }
         item {
@@ -709,9 +803,7 @@ private fun SettingsCenter(
                 Spacer(Modifier.height(8.dp))
                 TextButton(
                     onClick = {
-                        checking = true
                         updateMessage = "Сервис обновлений не подключён"
-                        checking = false
                     },
                     contentPadding = PaddingValues(0.dp),
                 ) {
@@ -737,8 +829,15 @@ private fun SettingsCenter(
                     TextButton(
                         onClick = {
                             scope.launch {
-                                val deleted = deleteRecursively(context.cacheDir)
-                                cacheMessage = if (deleted) "Временный кэш очищен" else "Не удалось очистить кэш"
+                                cacheMessage = "Очистка временного кэша..."
+                                val deleted = withContext(Dispatchers.IO) {
+                                    clearCache(context.cacheDir)
+                                }
+                                cacheMessage = if (deleted) {
+                                    "Временный кэш очищен"
+                                } else {
+                                    "Не удалось полностью очистить кэш"
+                                }
                             }
                         },
                         modifier = Modifier.weight(1f),
@@ -758,16 +857,8 @@ private fun SettingsCenter(
     }
 }
 
-private fun deleteRecursively(directory: java.io.File): Boolean {
-    return try {
-        directory.listFiles()?.forEach { file ->
-            if (file.isDirectory) deleteRecursively(file) else file.delete()
-        }
-        true
-    } catch (_: Exception) {
-        false
-    }
-}
+private fun clearCache(directory: java.io.File): Boolean =
+    directory.listFiles()?.all { it.deleteRecursively() } ?: false
 
 @Composable
 private fun RegistrationScreen(
@@ -785,11 +876,11 @@ private fun RegistrationScreen(
         verticalArrangement = Arrangement.Center,
     ) {
         PanelSurface(modifier = Modifier.width(420.dp)) {
-            Text("СОЗДАНИЕ ПЕРСОНАЖА", color = Cyan, fontSize = 10.sp, letterSpacing = 1.6.sp)
+            Text("ПРОФИЛЬ ИГРОКА", color = Cyan, fontSize = 10.sp, letterSpacing = 1.6.sp)
             Spacer(Modifier.height(12.dp))
             Text("Nick_Name", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Black)
             Spacer(Modifier.height(5.dp))
-            Text("Пароль при регистрации не используется.", color = Muted, fontSize = 9.sp)
+            Text("Ник будет сохранён на этом устройстве.", color = Muted, fontSize = 9.sp)
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
                 value = name,
@@ -828,6 +919,54 @@ private fun RegistrationScreen(
             }
         }
     }
+}
+
+@Composable
+private fun PlayStatusDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Panel,
+        shape = RoundedCornerShape(18.dp),
+        title = {
+            Text(
+                "ИГРА ПОКА НЕДОСТУПНА",
+                color = Color.White,
+                fontWeight = FontWeight.Black,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Мод игры ещё не готов.",
+                    color = Cyan,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                )
+                Text(
+                    "Скачивание запускается только после появления готового APK или игрового клиента.",
+                    color = Muted,
+                    fontSize = 10.sp,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { openCommunityLink(context, "https://t.me/fluxCoreOfficial") },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Cyan,
+                    contentColor = Graphite,
+                ),
+            ) {
+                Text("ОТКРЫТЬ TELEGRAM")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("ЗАКРЫТЬ", color = Muted)
+            }
+        },
+    )
 }
 
 @Composable
